@@ -16,6 +16,14 @@ schedules, and cron expressions.
 
 The bot's user-facing messages are currently a mix of Finnish and English.
 
+Draw announcements refresh the selected member's profile with Telegram before
+sending, keeping the visible `@username` current. Mentions link to the member's
+numeric user ID, so a reassigned username cannot redirect them to another account.
+If the member has no username or the lookup fails, the bot uses an ID-linked first
+name (or `User <id>` when no name is available). Telegram only guarantees profile
+lookups for other members when the bot is a group administrator. Repeating `/join`
+also refreshes the stored username and first name.
+
 ## Commands
 
 | Command | Description |
