@@ -1,5 +1,5 @@
 import { claimRotationPicks } from "../db/rotation";
-import { formatMention } from "../utils/telegram";
+import { getMemberMention } from "../utils/memberMention";
 import type { CommandCtx } from "./context.type";
 
 export const snapfluencer = async (ctx: CommandCtx) => {
@@ -14,11 +14,7 @@ export const snapfluencer = async (ctx: CommandCtx) => {
 		return await ctx.reply("Ei soveltuvia jäseniä. Tee /join liittyäksesi.");
 	}
 
-	const mention = formatMention(
-		picked.userId,
-		picked.username,
-		picked.firstName,
-	);
+	const mention = await getMemberMention(ctx.db, ctx.telegram, chatId, picked);
 	const msgText = `🎉 ${mention} on snapfluensseri!`;
 
 	await ctx.sendMessage(msgText, { parse_mode: "HTML" });
