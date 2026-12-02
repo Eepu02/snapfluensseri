@@ -27,13 +27,18 @@ export const join = async (ctx: CommandCtx) => {
 			.values({
 				chatId,
 				userId,
-				username: ctx.from.username,
+				username: ctx.from.username ?? null,
 				firstName: ctx.from.first_name,
 				isOptedIn: true,
 			})
 			.onConflictDoUpdate({
 				target: [groupMembers.chatId, groupMembers.userId],
-				set: { isOptedIn: true },
+				set: {
+					isOptedIn: true,
+					username: ctx.from.username ?? null,
+					firstName: ctx.from.first_name,
+					updatedAt: new Date(),
+				},
 			}),
 	);
 

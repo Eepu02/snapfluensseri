@@ -5,8 +5,8 @@ import { parsedGroupModel } from "./db/model";
 import { claimRotationPicks } from "./db/rotation";
 import { groupMembers, groups } from "./db/schema";
 import { formatErrorMessage, withDbRetry } from "./utils/helpers";
+import { getMemberMention } from "./utils/memberMention";
 import { getNextFutureRunAt } from "./utils/schedule";
-import { escapeHTML, formatMention } from "./utils/telegram";
 
 /**
  * Scans the database for active groups that are due for a draw, performs the random selection,
@@ -138,14 +138,14 @@ export async function runCron(env: Env, scheduledTimeMs: number) {
 
 				const title = titles[Math.floor(Math.random() * titles.length)];
 
-				const mention1 = formatMention(
-					picked.userId,
-					escapeHTML(picked.username ?? undefined),
-					escapeHTML(picked.firstName ?? undefined),
+				const [mention1, mention2] = await Promise.all(
+					(secondPick ? [picked, secondPick] : [picked]).map((member) =>
+						getMemberMention(db, bot.telegram, group.chatId, member),
+					),
 				);
 
 				const msgText = secondPick
-					? `Double Trouble! New ${title}s are ${mention1} and ${formatMention(secondPick.userId, escapeHTML(secondPick.username ?? undefined), escapeHTML(secondPick.firstName ?? undefined))}!`
+					? `Double Trouble! New ${title}s are ${mention1} and ${mention2}!`
 					: `New ${title} is ${mention1}!`;
 
 				// 4. Send Message with Error Handling
