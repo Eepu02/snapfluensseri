@@ -8,6 +8,7 @@ import { claimRotationPicks } from "./db/rotation";
 // 1. Mock Telegraf
 // Variables used in vi.mock must be prefixed with 'mock'
 const mockSendMessage = vi.fn().mockResolvedValue({ message_id: 123 });
+const mockGetChatMember = vi.fn();
 const { mockClaimRotationPicks } = vi.hoisted(() => ({
 	mockClaimRotationPicks: vi.fn(),
 }));
@@ -17,6 +18,7 @@ vi.mock("telegraf", () => {
 		Telegraf: class {
 			telegram = {
 				sendMessage: mockSendMessage,
+				getChatMember: mockGetChatMember,
 			};
 		},
 		TelegramError: class extends Error {
@@ -60,6 +62,7 @@ describe("runCron Integration Tests", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.restoreAllMocks();
+		mockGetChatMember.mockReset().mockRejectedValue(new Error("Unavailable"));
 		vi.spyOn(dbClient, "getDb").mockReturnValue(
 			mockDb as unknown as ReturnType<typeof dbClient.getDb>,
 		);
@@ -92,6 +95,9 @@ describe("runCron Integration Tests", () => {
 		mockDb.where.mockResolvedValueOnce([mockGroup]); // Result for dueGroups
 		mockDb.where.mockResolvedValueOnce(mockMembers); // Result for members
 		vi.mocked(claimRotationPicks).mockResolvedValue([mockMembers[1] as never]);
+		mockGetChatMember.mockResolvedValueOnce({
+			user: { id: 456, username: "current_bob", first_name: "Bob" },
+		});
 
 		// Force Math.random to skip Double Trouble (> 0.1)
 		vi.spyOn(Math, "random").mockReturnValue(0.5);
@@ -107,6 +113,10 @@ describe("runCron Integration Tests", () => {
 		// 2. Ensure either Bob or Charlie was picked (case-insensitive)
 		// We check for both firstName and username to be safe
 		expect(messageText).toMatch(/bob|char/i);
+		expect(messageText).toContain(
+			'<a href="tg://user?id=456">@current_bob</a>',
+		);
+		expect(mockGetChatMember).toHaveBeenCalledWith(123, 456);
 
 		// Verify snapCount update was triggered
 		expect(mockDb.update).toHaveBeenCalled();
@@ -167,6 +177,13 @@ describe("runCron Integration Tests", () => {
 			mockMembers[0] as never,
 			mockMembers[1] as never,
 		]);
+		mockGetChatMember
+			.mockResolvedValueOnce({
+				user: { id: 100, username: "current_alice", first_name: "Alice" },
+			})
+			.mockResolvedValueOnce({
+				user: { id: 101, username: "current_bob", first_name: "Bob" },
+			});
 
 		// Force Double Trouble (0.05 < 0.1)
 		vi.spyOn(Math, "random").mockReturnValue(0.05);
@@ -177,6 +194,14 @@ describe("runCron Integration Tests", () => {
 		const messageText = mockSendMessage.mock.calls[0][1];
 		expect(messageText).toContain("Double Trouble!");
 		expect(messageText).toContain("and");
+		expect(messageText).toContain(
+			'<a href="tg://user?id=100">@current_alice</a>',
+		);
+		expect(messageText).toContain(
+			'<a href="tg://user?id=101">@current_bob</a>',
+		);
+		expect(mockGetChatMember).toHaveBeenCalledWith(456, 100);
+		expect(mockGetChatMember).toHaveBeenCalledWith(456, 101);
 	});
 
 	it("should use fallback logic if group size is 1 (even if excluded)", async () => {
@@ -292,6 +317,9 @@ describe("runCron Integration Tests", () => {
 		const mockMembers = [
 			{ userId: 100, firstName: "<b>Malicious</b>", username: "evil&co" },
 		];
+		mockGetChatMember.mockResolvedValueOnce({
+			user: { id: 100, first_name: "<b>Malicious</b>", username: "evil&co" },
+		});
 
 		mockDb.where.mockResolvedValueOnce([mockGroup]);
 		mockDb.where.mockResolvedValueOnce(mockMembers);
@@ -302,6 +330,7 @@ describe("runCron Integration Tests", () => {
 		// THEN: The characters should be escaped
 		const messageText = mockSendMessage.mock.calls[0][1];
 		expect(messageText).toContain("evil&amp;co");
+		expect(messageText).not.toContain("evil&amp;amp;co");
 		// firstName "<b>Malicious</b>" -> "&lt;b&gt;Malicious&lt;/b&gt;"
 		// expect(messageText).toContain("&lt;b&gt;Malicious&lt;/b&gt;");
 
