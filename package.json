@@ -33,14 +33,14 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.5.15",
+		"@biomejs/biome": "2.6.10",
 		"@types/luxon": "3.7.6",
-		"@types/node": "26.6.4",
-		"dotenv": "18.0.5",
+		"@types/node": "26.6.11",
+		"dotenv": "18.0.10",
 		"drizzle-kit": "0.31.11",
 		"typescript": "7.0.2",
-		"vitest": "5.0.3",
-		"wrangler": "4.147.0"
+		"vitest": "5.1.2",
+		"wrangler": "4.171.0"
 	},
 	"dependencies": {
 		"cron-parser": "5.10.7",
